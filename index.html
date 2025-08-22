@@ -194,7 +194,7 @@
     /* Home Page */
     .user-info {
       display: flex;
-      justify-content: space-between;
+      flex-direction: column;
       align-items: center;
       margin-bottom: 30px;
       padding: 20px;
@@ -203,6 +203,8 @@
       border: 1px solid rgba(255, 255, 255, 0.1);
       position: relative;
       z-index: 2;
+      text-align: center;
+      gap: 10px;
     }
 
     .user-name {
@@ -336,6 +338,15 @@
       background: linear-gradient(135deg, #45b7d1, #667eea);
       cursor: pointer;
       transition: all 0.3s ease;
+    }
+
+    .bet-button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+    }
+
+    .bet-button:active {
+      transform: translateY(0);
     }
 
     .music-toggle:hover {
@@ -692,13 +703,15 @@
       }
       
       .user-info {
-        flex-direction: column;
-        gap: 10px;
-        text-align: center;
+        gap: 15px;
       }
       
       .credits {
-        grid-template-columns: 1fr;
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .music-toggle {
+        grid-column: span 2;
       }
       
       .machine {
@@ -725,7 +738,7 @@
       <h1 class="welcome-title">🎉 SELAMAT DATANG! 🎉</h1>
       <div class="bonus-text">Anda mendapat bonus selamat datang!</div>
       <div class="bonus-amount">💰 25.000</div>
-      <div class="bonus-text">Kredit gratis untuk memulai petualangan Anda!</div>
+      <div class="bonus-text">Saldo gratis untuk memulai petualangan Anda!</div>
       <button class="claim-button" onclick="claimBonus()">
         🎁 KLAIM BONUS 🎁
       </button>
@@ -776,15 +789,24 @@
       
       <div class="credits">
         <div class="credit-item">
-          <div>💰 Kredit</div>
+          <div>💰 Saldo</div>
           <div id="gameCredits">25000</div>
         </div>
         <div class="credit-item">
           <div>🏆 Menang</div>
           <div id="gameWins">0</div>
         </div>
-        <div class="credit-item music-toggle" onclick="toggleMusic()">
-          <span id="musicStatus">🎵 Musik: ON</span>
+      </div>
+
+      <div class="bet-controls" style="display: flex; justify-content: center; align-items: center; gap: 15px; margin: 20px 0; position: relative; z-index: 2;">
+        <button class="bet-button" onclick="changeBet(-1000)" style="background: linear-gradient(135deg, #ff6b6b, #ff4757); border: none; padding: 10px 15px; border-radius: 10px; color: white; cursor: pointer; font-weight: bold; font-family: 'Orbitron', monospace;">-</button>
+        <div style="background: rgba(255,255,255,0.1); padding: 15px 20px; border-radius: 15px; border: 2px solid rgba(255,255,255,0.2); text-align: center; min-width: 120px;">
+          <div style="font-size: 0.9rem; opacity: 0.8; margin-bottom: 5px;">Taruhan per Spin</div>
+          <div id="betDisplay" style="font-size: 1.3rem; font-weight: 900; color: #feca57;">1000</div>
+        </div>
+        <button class="bet-button" onclick="changeBet(1000)" style="background: linear-gradient(135deg, #4ecdc4, #45b7d1); border: none; padding: 10px 15px; border-radius: 10px; color: white; cursor: pointer; font-weight: bold; font-family: 'Orbitron', monospace;">+</button>
+        <div class="credit-item music-toggle" onclick="toggleMusic()" style="background: linear-gradient(135deg, #45b7d1, #667eea); cursor: pointer; transition: all 0.3s ease; padding: 10px 15px; border-radius: 15px; border: 2px solid rgba(255, 255, 255, 0.2); margin-left: 10px;">
+          <span id="musicStatus" style="font-size: 0.9rem;">🎵 ON</span>
         </div>
       </div>
 
@@ -935,24 +957,49 @@
       wins: 0,
       totalSpins: 0,
       spinning: false,
-      betAmount: 100,
+      betAmount: 1000,
       musicEnabled: true,
       userName: 'Player',
       bonusClaimed: false
     };
 
+    // Bet control functions
+    function changeBet(amount) {
+      if (gameState.spinning) return;
+      
+      createButtonSound();
+      
+      const newBet = gameState.betAmount + amount;
+      
+      // Minimum bet 1000, maximum bet 50000
+      if (newBet >= 1000 && newBet <= 50000) {
+        gameState.betAmount = newBet;
+        updateGameDisplay();
+        saveGameData();
+        
+        // Visual feedback for bet change
+        const betDisplay = document.getElementById('betDisplay');
+        const originalColor = betDisplay.style.color;
+        betDisplay.style.color = amount > 0 ? '#4ecdc4' : '#ff6b6b';
+        betDisplay.style.transform = 'scale(1.1)';
+        
+        setTimeout(() => {
+          betDisplay.style.color = originalColor;
+          betDisplay.style.transform = 'scale(1)';
+        }, 200);
+      }
+    }
+
     // Load saved data
     function loadGameData() {
-      const saved = localStorage.getItem('megaSlotData');
-      if (saved) {
-        const data = JSON.parse(saved);
-        gameState = { ...gameState, ...data };
-      }
+      // Use in-memory storage only (no localStorage in Claude artifacts)
+      // Data will reset on page refresh
     }
 
     // Save game data
     function saveGameData() {
-      localStorage.setItem('megaSlotData', JSON.stringify(gameState));
+      // Use in-memory storage only (no localStorage in Claude artifacts)
+      // Data will reset on page refresh
     }
 
     // Sound System using Web Audio API
@@ -988,43 +1035,25 @@
       // Stop any existing spin sound
       stopSpinSound();
       
-      // Create continuous spinning sound (like a mechanical reel)
-      spinOscillator = audioContext.createOscillator();
-      spinGainNode = audioContext.createGain();
-      
-      // Create a filter for more realistic sound
-      const filter = audioContext.createBiquadFilter();
-      filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(400, audioContext.currentTime);
-      
-      spinOscillator.connect(filter);
-      filter.connect(spinGainNode);
-      spinGainNode.connect(audioContext.destination);
-      
-      // Set oscillator properties for mechanical sound
-      spinOscillator.type = 'sawtooth';
-      spinOscillator.frequency.setValueAtTime(60, audioContext.currentTime);
-      
-      // Set initial volume
-      spinGainNode.gain.setValueAtTime(0, audioContext.currentTime);
-      spinGainNode.gain.linearRampToValueAtTime(0.03, audioContext.currentTime + 0.1);
-      
-      spinOscillator.start();
-      
-      // Add random variations to simulate mechanical spinning
+      // Create rapid clicking sound like real slot machine
       spinSoundInterval = setInterval(() => {
-        if (spinOscillator && gameState.spinning) {
-          // Vary frequency slightly for realistic effect
-          const baseFreq = 60;
-          const variation = (Math.random() - 0.5) * 20;
-          spinOscillator.frequency.setValueAtTime(baseFreq + variation, audioContext.currentTime);
+        if (gameState.spinning) {
+          // Main clicking sound - like mechanical ratchet
+          createBeepSound(400 + Math.random() * 200, 0.03, 0.08);
           
-          // Add occasional "click" sounds
+          // Add secondary tick sound for rhythm
+          setTimeout(() => {
+            createBeepSound(600 + Math.random() * 100, 0.02, 0.05);
+          }, 15);
+          
+          // Occasional deeper mechanical sound
           if (Math.random() < 0.3) {
-            createBeepSound(200 + Math.random() * 100, 0.05, 0.015);
+            setTimeout(() => {
+              createBeepSound(150 + Math.random() * 50, 0.04, 0.06);
+            }, 10);
           }
         }
-      }, 50);
+      }, 25); // Very fast clicking - every 25ms
     }
 
     function stopSpinSound() {
@@ -1035,8 +1064,8 @@
       
       if (spinOscillator) {
         try {
-          spinGainNode.gain.linearRampToValueAtTime(0, audioContext.currentTime + 0.2);
-          spinOscillator.stop(audioContext.currentTime + 0.2);
+          spinGainNode.gain.linearRampToValueAtTime(0, audioContext.currentTime + 0.1);
+          spinOscillator.stop(audioContext.currentTime + 0.1);
         } catch (e) {
           // Handle any timing issues
         }
@@ -1054,11 +1083,17 @@
       if (!gameState.musicEnabled) return;
       
       const frequencies = [440, 523, 659];
-      createBeepSound(frequencies[reelIndex], 0.2, 0.05);
+      createBeepSound(frequencies[reelIndex], 0.3, 0.12); // Increased volume and duration
       
+      // Add mechanical "thunk" sound (LOUDER)
       setTimeout(() => {
-        createBeepSound(150, 0.1, 0.03);
+        createBeepSound(150, 0.15, 0.08); // Much louder thunk
       }, 50);
+      
+      // Add metallic "ding" sound
+      setTimeout(() => {
+        createBeepSound(800, 0.2, 0.06);
+      }, 100);
     }
 
     function createWinSound() {
@@ -1155,7 +1190,8 @@
     function updateGameDisplay() {
       document.getElementById('gameCredits').textContent = gameState.credits.toLocaleString();
       document.getElementById('gameWins').textContent = gameState.wins;
-      document.getElementById('musicStatus').textContent = gameState.musicEnabled ? '🎵 Musik: ON' : '🔇 Musik: OFF';
+      document.getElementById('betDisplay').textContent = gameState.betAmount.toLocaleString();
+      document.getElementById('musicStatus').textContent = gameState.musicEnabled ? '🎵 ON' : '🔇 OFF';
     }
 
     function updateSettingsDisplay() {
@@ -1204,15 +1240,15 @@
       }
     }
 
-    // Symbols with different weights
+    // Symbols with different weights (EASIER TO WIN)
     const symbols = [
-      { symbol: "🍒", weight: 25, payout: 2 },
-      { symbol: "🍋", weight: 25, payout: 2 },
-      { symbol: "🍊", weight: 20, payout: 3 },
-      { symbol: "🍇", weight: 15, payout: 4 },
-      { symbol: "⭐", weight: 8, payout: 8 },
-      { symbol: "🔔", weight: 5, payout: 15 },
-      { symbol: "💎", weight: 2, payout: 50 }
+      { symbol: "🍒", weight: 35, payout: 3 },    // Increased weight & payout
+      { symbol: "🍋", weight: 35, payout: 3 },    // Increased weight & payout
+      { symbol: "🍊", weight: 30, payout: 4 },    // Increased weight & payout
+      { symbol: "🍇", weight: 25, payout: 5 },    // Increased weight & payout
+      { symbol: "⭐", weight: 20, payout: 10 },   // Much increased weight & payout
+      { symbol: "🔔", weight: 15, payout: 20 },   // Much increased weight & payout
+      { symbol: "💎", weight: 10, payout: 100 }   // Much increased weight & payout
     ];
 
     function getRandomSymbol() {
@@ -1249,8 +1285,10 @@
           strip.appendChild(symbolDiv);
         }
         
-        strip.style.transform = 'translateY(0%)';
-        reelPositions[reelIndex] = 0;
+        // Set initial position to show middle symbol
+        const initialPosition = -(3 * (100 / 28)); // Show 4th symbol (middle)
+        strip.style.transform = `translateY(${initialPosition}%)`;
+        reelPositions[reelIndex] = 3;
       });
     }
 
@@ -1266,7 +1304,7 @@
     function spin() {
       if (gameState.spinning) return;
       if (gameState.credits < gameState.betAmount) {
-        showMessage('💸 Kredit tidak cukup!');
+        showMessage('💸 Saldo tidak cukup!');
         return;
       }
 
@@ -1312,7 +1350,9 @@
           strip.classList.add('stopping');
           
           const symbolHeight = 100 / 28;
-          const targetSymbolIndex = Math.floor(Math.random() * 7);
+          // Always stop at middle positions (3, 10, 17, 24) for better centering
+          const middlePositions = [3, 10, 17, 24];
+          const targetSymbolIndex = middlePositions[Math.floor(Math.random() * middlePositions.length)];
           const finalPosition = -(targetSymbolIndex * symbolHeight);
           
           const visibleSymbol = strip.children[targetSymbolIndex];
@@ -1353,6 +1393,7 @@
     function checkWin(results) {
       const symbols = results.map(r => r.symbol);
       
+      // Check for three of a kind (JACKPOT - must be exactly the same)
       if (symbols.every(symbol => symbol === symbols[0])) {
         const payout = results[0].payout * gameState.betAmount;
         gameState.credits += payout;
@@ -1361,7 +1402,7 @@
         reels.forEach(reel => reel.classList.add('winning'));
         payline.classList.add('active');
         
-        showMessage(`🎉 JACKPOT! +${payout.toLocaleString()} KREDIT! 🎉`, true);
+        showMessage(`🎉 JACKPOT! 3 ${symbols[0]} = +${payout.toLocaleString()} SALDO! 🎉`, true);
         
         createJackpotSound();
         startConfetti();
@@ -1370,6 +1411,7 @@
         return;
       }
 
+      // Check for two matching symbols (SMALLER WIN - must be exactly the same)
       const counts = {};
       symbols.forEach(symbol => {
         counts[symbol] = (counts[symbol] || 0) + 1;
@@ -1379,15 +1421,16 @@
       if (pairs.length > 0) {
         const [symbol, count] = pairs[0];
         const symbolObj = results.find(r => r.symbol === symbol);
-        const payout = Math.floor(symbolObj.payout * gameState.betAmount * 0.3);
+        const payout = Math.floor(symbolObj.payout * gameState.betAmount * 0.5); // Increased payout multiplier
         
         if (payout > 0) {
           gameState.credits += payout;
           gameState.wins++;
-          showMessage(`✨ ${count} sama! +${payout.toLocaleString()} kredit! ✨`);
+          showMessage(`✨ ${count} ${symbol} sama! +${payout.toLocaleString()} saldo! ✨`);
           
           createWinSound();
           
+          // Highlight matching reels
           reels.forEach((reel, index) => {
             if (symbols[index] === symbol) {
               reel.classList.add('winning');
@@ -1397,12 +1440,13 @@
         return;
       }
 
+      // No win - player loses bet
       const messages = [
-        "🎯 Coba lagi!",
-        "🍀 Semoga beruntung!",
-        "⚡ Hampir menang!",
-        "🎪 Terus bermain!",
-        "🌟 Keberuntungan menanti!"
+        "🎯 Tidak ada yang sama, coba lagi!",
+        "🍀 Harus ada gambar yang sama untuk menang!",
+        "⚡ Samakan 2 atau 3 gambar untuk menang!",
+        "🎪 Cari gambar buah yang sama!",
+        "🌟 Match 3 untuk JACKPOT!"
       ];
       showMessage(messages[Math.floor(Math.random() * messages.length)]);
     }
